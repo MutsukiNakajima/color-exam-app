@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>色彩検定3級 学習アプリ</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div>🎨</div>
+  <h1>色彩検定 学習アプリ</h1>
+  <span class="badge">3級対応</span>
+</header>
+
+<nav>
+  <button id="nav-home" class="active" onclick="showPage('home')">
+    <span class="icon">🏠</span>ホーム
+  </button>
+  <button id="nav-quiz" onclick="startQuiz()">
+    <span class="icon">📝</span>問題演習
+  </button>
+  <button id="nav-learn" onclick="showPage('learn')">
+    <span class="icon">🎨</span>色の学習
+  </button>
+  <button id="nav-progress" onclick="showPage('progress')">
+    <span class="icon">📊</span>進捗
+  </button>
+</nav>
+
+<!-- ===== HOME ===== -->
+<div id="page-home" class="page active">
+  <div class="stats-grid">
+    <div class="stat-box">
+      <div class="value" id="stat-sessions">0</div>
+      <div class="label">受験回数</div>
+    </div>
+    <div class="stat-box">
+      <div class="value" id="stat-avg">-</div>
+      <div class="label">平均正解率</div>
+    </div>
+    <div class="stat-box">
+      <div class="value" id="stat-total-q">0</div>
+      <div class="label">解いた問題数</div>
+    </div>
+    <div class="stat-box">
+      <div class="value" id="stat-correct">0</div>
+      <div class="label">正解数</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:12px">📋 出題設定</h2>
+
+    <p style="font-size:0.85rem;color:#7b7b9a;margin-bottom:8px">カテゴリを選択（未選択=全問）</p>
+    <div class="category-tags" id="cat-tags"></div>
+
+    <div style="margin:16px 0;display:flex;align-items:center;gap:12px">
+      <label style="font-size:0.9rem;color:#555">問題数：</label>
+      <input id="quiz-count" type="number" min="1" max="30" value="10"
+        style="width:70px;padding:6px 10px;border:2px solid #e2e2f0;border-radius:8px;font-size:1rem">
+      <span style="font-size:0.85rem;color:#7b7b9a">問（最大30問）</span>
+    </div>
+
+    <button class="btn btn-primary btn-block" onclick="startQuiz()">演習開始 →</button>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:10px">📚 出題カテゴリ一覧</h2>
+    <ul style="padding-left:18px;font-size:0.88rem;line-height:2;color:#555">
+      <li>色の三属性（色相・明度・彩度）</li>
+      <li>マンセル表色系</li>
+      <li>PCCS（トーン・色相）</li>
+      <li>色相環・配色技法</li>
+      <li>光と色（加法混色・減法混色）</li>
+      <li>色彩心理（暖色・寒色・進出後退色）</li>
+      <li>色名（慣用色名）</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ===== QUIZ ===== -->
+<div id="page-quiz" class="page">
+  <div class="card">
+    <div class="quiz-header">
+      <span class="quiz-counter" id="quiz-counter">1 / 10</span>
+      <span class="quiz-category" id="quiz-cat">カテゴリ</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <p class="question-text" id="quiz-question">問題文</p>
+    <div class="choices" id="choices-container"></div>
+    <div class="explanation" id="explanation"></div>
+    <div class="quiz-nav">
+      <button class="btn btn-primary" id="btn-next" onclick="nextQuestion()" style="display:none">
+        次の問題 →
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RESULT ===== -->
+<div id="page-result" class="page">
+  <div class="card result-box">
+    <div style="font-size:1rem;color:#7b7b9a;margin-bottom:8px">最終結果</div>
+    <div class="result-score" id="result-score">-</div>
+    <div class="result-label" id="result-detail"></div>
+    <div class="result-comment" id="result-comment"></div>
+  </div>
+  <div class="card">
+    <h3 style="font-size:0.95rem;margin-bottom:4px">カテゴリ別内訳</h3>
+    <div id="result-breakdown" class="result-breakdown"></div>
+  </div>
+  <div style="display:flex;gap:10px;margin-top:4px">
+    <button class="btn btn-secondary" style="flex:1" onclick="goHome()">🏠 ホームへ</button>
+    <button class="btn btn-primary" style="flex:1" onclick="retryQuiz()">🔄 もう一度</button>
+  </div>
+</div>
+
+<!-- ===== LEARN ===== -->
+<div id="page-learn" class="page">
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:4px">🌈 色相環（マンセル）</h2>
+    <p style="font-size:0.82rem;color:#7b7b9a;margin-bottom:12px">色相環で向かい合う色が「補色」の関係です</p>
+    <div class="color-wheel-wrap">
+      <canvas id="color-wheel" width="280" height="280"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:12px">📐 マンセル表色系の読み方</h2>
+    <div style="background:#f8f9ff;padding:14px;border-radius:10px;text-align:center;font-size:1.3rem;font-weight:700;letter-spacing:0.1em;margin-bottom:12px">
+      5R &nbsp; 4 / 14
+    </div>
+    <table class="munsell-table">
+      <tr>
+        <th>記号</th><th>値</th><th>意味</th>
+      </tr>
+      <tr>
+        <td><strong>5R</strong></td>
+        <td>色相番号5の赤</td>
+        <td>色相（Hue）</td>
+      </tr>
+      <tr>
+        <td><strong>4</strong></td>
+        <td>4（0=黒〜10=白）</td>
+        <td>明度（Value）</td>
+      </tr>
+      <tr>
+        <td><strong>14</strong></td>
+        <td>14（0=無彩色〜最大）</td>
+        <td>彩度（Chroma）</td>
+      </tr>
+    </table>
+    <p style="font-size:0.82rem;color:#7b7b9a;margin-top:10px">※ 無彩色は「N4」のように「N+明度値」で表します（例：N5 = 中間グレー）</p>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:12px">🎭 PCCSトーン一覧</h2>
+    <div class="tone-grid" id="tone-grid"></div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:12px">💡 加法混色・減法混色</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:#f8f8ff;border-radius:10px;padding:14px;text-align:center">
+        <div style="font-size:1.1rem;font-weight:700;margin-bottom:8px">加法混色</div>
+        <div style="font-size:0.82rem;color:#555;margin-bottom:10px">光の混色<br>混ぜると明るくなる</div>
+        <div style="display:flex;justify-content:center;gap:4px;margin-bottom:8px">
+          <span style="width:32px;height:32px;border-radius:50%;background:red;display:inline-block"></span>
+          <span style="width:32px;height:32px;border-radius:50%;background:lime;display:inline-block"></span>
+          <span style="width:32px;height:32px;border-radius:50%;background:blue;display:inline-block"></span>
+        </div>
+        <div style="font-weight:600;font-size:0.85rem">R + G + B = 白</div>
+      </div>
+      <div style="background:#fff8f8;border-radius:10px;padding:14px;text-align:center">
+        <div style="font-size:1.1rem;font-weight:700;margin-bottom:8px">減法混色</div>
+        <div style="font-size:0.82rem;color:#555;margin-bottom:10px">色料の混色<br>混ぜると暗くなる</div>
+        <div style="display:flex;justify-content:center;gap:4px;margin-bottom:8px">
+          <span style="width:32px;height:32px;border-radius:50%;background:cyan;display:inline-block"></span>
+          <span style="width:32px;height:32px;border-radius:50%;background:magenta;display:inline-block"></span>
+          <span style="width:32px;height:32px;border-radius:50%;background:yellow;display:inline-block"></span>
+        </div>
+        <div style="font-weight:600;font-size:0.85rem">C + M + Y = 黒（理論上）</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:12px">🌡️ 色の心理効果</h2>
+    <table class="munsell-table">
+      <tr><th>効果</th><th>暖色・高明度</th><th>寒色・低明度</th></tr>
+      <tr><td>温度感</td><td>暖かい</td><td>冷たい</td></tr>
+      <tr><td>膨張・収縮</td><td>膨張して見える</td><td>収縮して見える</td></tr>
+      <tr><td>進出・後退</td><td>前に出て見える</td><td>後ろに下がって見える</td></tr>
+      <tr><td>重量感</td><td>軽く感じる</td><td>重く感じる</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ===== PROGRESS ===== -->
+<div id="page-progress" class="page">
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:12px">📊 カテゴリ別 正解率</h2>
+    <div id="cat-progress" class="progress-chart"></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:12px">📅 受験履歴</h2>
+    <div id="history-list" class="history-list"></div>
+  </div>
+  <div style="margin-top:8px;text-align:center">
+    <button class="btn btn-danger btn-sm" onclick="resetProgress()">🗑 履歴をリセット</button>
+  </div>
+</div>
+
+<script src="questions.js"></script>
+<script src="app.js"></script>
+<script>
+  // PCCSトーングリッドを描画
+  document.addEventListener('DOMContentLoaded', () => {
+    const tones = [
+      { name: 'vivid', label: 'ビビッド', color: 'hsl(10,100%,50%)', desc: '最も鮮やか・純色' },
+      { name: 'strong', label: 'ストロング', color: 'hsl(10,90%,45%)', desc: '強く・力強い' },
+      { name: 'bright', label: 'ブライト', color: 'hsl(10,80%,65%)', desc: '明るく・華やか' },
+      { name: 'light', label: 'ライト', color: 'hsl(10,70%,75%)', desc: '明るく・軽い' },
+      { name: 'pale', label: 'ペール', color: 'hsl(10,60%,88%)', desc: '淡く・やわらか' },
+      { name: 'ltg', label: 'ライトグレイ', color: 'hsl(10,20%,75%)', desc: '明るい灰みがかり' },
+      { name: 'muted', label: 'ミュート', color: 'hsl(10,30%,65%)', desc: '穏やか・くすんだ' },
+      { name: 'dull', label: 'ダル', color: 'hsl(10,25%,55%)', desc: '鈍い・くすんだ' },
+      { name: 'deep', label: 'ディープ', color: 'hsl(10,80%,30%)', desc: '深い・濃い' },
+      { name: 'dark', label: 'ダーク', color: 'hsl(10,60%,22%)', desc: '暗い・重い' },
+    ];
+    const grid = document.getElementById('tone-grid');
+    tones.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'tone-card';
+      card.innerHTML = `
+        <div class="tone-swatch" style="background:${t.color}"></div>
+        <div class="tone-name">${t.label}</div>
+        <div class="tone-desc">${t.desc}</div>
+      `;
+      grid.appendChild(card);
+    });
+  });
+</script>
+</body>
+</html>
