@@ -319,6 +319,25 @@ canvas { max-width: 100%; }
 .tone-name { padding: 6px; background: white; font-weight: 600; }
 .tone-desc { padding: 0 6px 6px; color: var(--text-muted); font-size: 0.72rem; }
 
+/* ===== 問題一覧 ===== */
+.list-count { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
+.list-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.list-id { font-weight: 700; color: var(--primary); font-size: 0.9rem; }
+.list-card .explanation { margin-top: 14px; }
+.list-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+.list-result { margin-left: auto; font-size: 0.85rem; font-weight: 700; }
+.list-result.ok { color: var(--success); }
+.list-result.ng { color: var(--error); }
+.list-retry { margin-top: 12px; text-align: right; }
+
 /* ===== PROGRESS PAGE ===== */
 .progress-chart { margin: 16px 0; }
 .cat-row {

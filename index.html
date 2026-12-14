@@ -211,6 +211,10 @@
     <p class="list-count" id="list-count"></p>
     <div class="category-tags" id="list-cat-tags"></div>
     <div class="category-tags" id="list-type-tags"></div>
+    <div class="list-options">
+      <label><input type="checkbox" id="list-show-answers" onchange="toggleListAnswers(this.checked)"> 正解と解説をすべて表示する</label>
+      <button class="btn btn-secondary btn-sm" onclick="resetListAnswers()">回答をリセット</button>
+    </div>
   </div>
   <div id="list-container"></div>
 </div>

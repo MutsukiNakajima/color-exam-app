@@ -37,6 +37,131 @@ function showPage(id) {
   state.currentPage = id;
   if (id === 'progress') renderProgress();
   if (id === 'learn') renderLearn();
+  if (id === 'list') renderList();
+}
+
+// ===== QUESTION LIST =====
+const listFilter = { cat: 'all', type: 'all', showAnswers: false };
+
+function hasSwatch(q) {
+  return !!q.stimulus || q.choices.some(c => typeof c !== 'string');
+}
+
+function renderList() {
+  // カテゴリのタグ
+  const catBox = document.getElementById('list-cat-tags');
+  catBox.innerHTML = '';
+  ['all', ...CATEGORIES].forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'tag' + (listFilter.cat === cat ? ' selected' : '');
+    btn.textContent = cat === 'all' ? 'すべて' : cat;
+    btn.onclick = () => { listFilter.cat = cat; renderList(); };
+    catBox.appendChild(btn);
+  });
+
+  // 種類のタグ
+  const typeBox = document.getElementById('list-type-tags');
+  typeBox.innerHTML = '';
+  [['all', '全種類'], ['text', '色見本なし'], ['swatch', '色見本あり']].forEach(([key, label]) => {
+    const btn = document.createElement('button');
+    btn.className = 'tag' + (listFilter.type === key ? ' selected' : '');
+    btn.textContent = label;
+    btn.onclick = () => { listFilter.type = key; renderList(); };
+    typeBox.appendChild(btn);
+  });
+
+  const items = QUESTIONS.filter(q =>
+    (listFilter.cat === 'all' || q.category === listFilter.cat) &&
+    (listFilter.type === 'all' || (listFilter.type === 'swatch') === hasSwatch(q))
+  );
+  document.getElementById('list-count').textContent = `${items.length} 問 表示中（全 ${QUESTIONS.length} 問）`;
+
+  document.getElementById('list-show-answers').checked = listFilter.showAnswers;
+  document.getElementById('list-container').innerHTML = items.map(listCardHtml).join('');
+}
+
+// 一覧でのこのセッション中の回答（問題ID → 選んだ選択肢の番号）
+const listAnswers = {};
+
+// 1問ぶんのカードのHTML。回答済み、または「正解をすべて表示」がオンなら正解と解説を出す
+function listCardHtml(q) {
+  const labels = ['A', 'B', 'C', 'D'];
+  const picked = listAnswers[q.id];
+  const answered = picked !== undefined;
+  const reveal = answered || listFilter.showAnswers;
+
+  const stim = q.stimulus
+    ? `<div class="stimulus" style="display:block;margin:0 0 12px">` +
+      (q.stimulus.caption ? `<div class="stimulus-caption">${q.stimulus.caption}</div>` : '') +
+      `<div class="swatch-row">${swatchesHtml(q.stimulus.colors)}` +
+      (q.stimulus.mystery ? '<span class="swatch swatch-mystery">？</span>' : '') +
+      `</div></div>`
+    : '';
+
+  const choices = q.choices.map((c, i) => {
+    const body = typeof c === 'string'
+      ? `<span>${c}</span>`
+      : `<span class="swatch-row">${swatchesHtml(c.colors)}</span>` + (c.text ? `<span>${c.text}</span>` : '');
+    let mark = '';
+    if (reveal && i === q.answer) mark = ' correct';
+    else if (answered && i === picked) mark = ' wrong';
+    return `<button class="choice-btn${mark}" ${answered ? 'disabled' : ''} onclick="answerListQuestion(${q.id}, ${i})">` +
+      `<span class="choice-label">${labels[i]}</span>${body}</button>`;
+  }).join('');
+
+  let result = '';
+  if (answered) {
+    result = picked === q.answer
+      ? '<span class="list-result ok">⭕ 正解</span>'
+      : '<span class="list-result ng">❌ 不正解</span>';
+  }
+  const retry = answered
+    ? `<div class="list-retry"><button class="btn btn-secondary btn-sm" onclick="resetListQuestion(${q.id})">もう一度解く</button></div>`
+    : '';
+  const exp = reveal
+    ? `<div class="explanation show"><strong>💡 解説：</strong> 正解は ${labels[q.answer]}。${q.explanation}</div>`
+    : '';
+
+  return `
+    <div class="card list-card" id="list-q-${q.id}">
+      <div class="list-head">
+        <span class="list-id">Q${q.id}</span>
+        <span class="quiz-category">${q.category}</span>
+        ${result}
+      </div>
+      <p class="question-text" style="margin-bottom:12px">${q.question}</p>
+      ${stim}
+      <div class="choices">${choices}</div>
+      ${exp}
+      ${retry}
+    </div>`;
+}
+
+function refreshListCard(id) {
+  const q = QUESTIONS.find(x => x.id === id);
+  const el = document.getElementById('list-q-' + id);
+  if (q && el) el.outerHTML = listCardHtml(q);
+}
+
+function answerListQuestion(id, choiceIdx) {
+  if (listAnswers[id] !== undefined) return;
+  listAnswers[id] = choiceIdx;
+  refreshListCard(id);
+}
+
+function resetListQuestion(id) {
+  delete listAnswers[id];
+  refreshListCard(id);
+}
+
+function toggleListAnswers(checked) {
+  listFilter.showAnswers = checked;
+  renderList();
+}
+
+function resetListAnswers() {
+  Object.keys(listAnswers).forEach(k => delete listAnswers[k]);
+  renderList();
 }
 
 // ===== HOME =====
