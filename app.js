@@ -1,5 +1,92 @@
+// ===== 級（レベル）の選択 =====
+// '3' = 3級、'2' = 2級、'all' = 2級＋3級
+const LEVEL_KEY = 'colorExamLevel';
+const LEVEL_LABELS = { '3': '3級', '2': '2級', 'all': '2級＋3級' };
+
+function loadLevel() {
+  const v = localStorage.getItem(LEVEL_KEY);
+  return v in LEVEL_LABELS ? v : '3';
+}
+
+// 配列をその場で均等にシャッフルする（フィッシャー・イェーツ）
+// ※ sort(() => Math.random() - 0.5) は偏りが出るので使わない
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// 出題用に選択肢の並びをシャッフルした問題を返す（元の問題は変更しない）
+// 色見本つき問題の解説にある「Aは…」「Cが…」などの記号は、新しい並びに合わせて書き換える
+const CHOICE_LETTERS = ['A', 'B', 'C', 'D'];
+function prepareQuestion(q) {
+  const order = shuffle(q.choices.map((_, i) => i));        // 新しい位置 → 元の位置
+  const newPos = {};                                          // 元の位置 → 新しい位置
+  order.forEach((oldIdx, newIdx) => { newPos[oldIdx] = newIdx; });
+
+  let explanation = q.explanation;
+  if (hasSwatch(q)) {
+    // 直前が英字や「（」でない A〜D で、直後が「は・が・の…」のものだけを書き換える
+    explanation = explanation.replace(/(^|[^A-Za-z（])([A-D])(?=[はがのをにとも])/g,
+      (m, pre, letter) => pre + CHOICE_LETTERS[newPos[CHOICE_LETTERS.indexOf(letter)]]);
+  }
+  return {
+    ...q,
+    choices: order.map(i => q.choices[i]),
+    answer: newPos[q.answer],
+    explanation
+  };
+}
+
+// 「色見本あり・なしを半々にする」設定（初期値はオン）
+const BALANCE_KEY = 'colorExamBalance';
+function loadBalance() { return localStorage.getItem(BALANCE_KEY) !== '0'; }
+function setBalance(on) {
+  state.balance = on;
+  localStorage.setItem(BALANCE_KEY, on ? '1' : '0');
+}
+
+// pool から n 問を選ぶ。balance がオンなら、色見本あり・なしをほぼ半々にする
+//  - n が奇数のときは、どちらが1問多くなるかをランダムに決める
+//  - 片方が足りないときは、もう一方で補う
+function pickQuestions(pool, n) {
+  if (!state.balance) return shuffle([...pool]).slice(0, n);
+
+  const withSwatch = shuffle(pool.filter(hasSwatch));
+  const withoutSwatch = shuffle(pool.filter(q => !hasSwatch(q)));
+
+  let nS = Math.floor(n / 2), nT = n - nS;
+  if (n % 2 === 1 && Math.random() < 0.5) [nS, nT] = [nT, nS];
+  nS = Math.min(nS, withSwatch.length);
+  nT = Math.min(nT, withoutSwatch.length);
+
+  let short = n - nS - nT;
+  const moreS = Math.min(short, withSwatch.length - nS); nS += moreS; short -= moreS;
+  const moreT = Math.min(short, withoutSwatch.length - nT); nT += moreT;
+
+  return shuffle([...withSwatch.slice(0, nS), ...withoutSwatch.slice(0, nT)]);
+}
+
+// 選択中の級の問題だけを返す
+function levelPool() {
+  return state.level === 'all'
+    ? QUESTIONS
+    : QUESTIONS.filter(q => String(q.level) === state.level);
+}
+
+function setLevel(lv) {
+  state.level = lv;
+  localStorage.setItem(LEVEL_KEY, lv);
+  state.quiz.selectedCategories = [];  // 級が変わるとカテゴリの顔ぶれも変わるため
+  renderHome();
+}
+
 // ===== STATE =====
 const state = {
+  level: loadLevel(),
+  balance: loadBalance(),
   currentPage: 'home',
   quiz: {
     questions: [],
@@ -15,9 +102,37 @@ const state = {
 const STORAGE_KEY = 'colorExam3Q';
 
 function loadStorage() {
+  let data;
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { history: [], catStats: {} };
-  } catch { return { history: [], catStats: {} }; }
+    data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || { history: [], catStats: {} };
+  } catch { data = { history: [], catStats: {} }; }
+
+  // 日別の集計（グラフ用）。なければ、既存の履歴から作る
+  if (!data.daily) {
+    data.daily = {};
+    (data.history || []).forEach(h => {
+      const key = dateKeyFromLabel(h.date);
+      if (!key) return;
+      if (!data.daily[key]) data.daily[key] = { correct: 0, total: 0 };
+      data.daily[key].correct += h.correct;
+      data.daily[key].total += h.total;
+    });
+  }
+  return data;
+}
+
+// 'YYYY-MM-DD'（ローカル日付）
+function todayKey() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+// 履歴の表示用日付（例: 2026/12/14）を 'YYYY-MM-DD' に直す
+function dateKeyFromLabel(label) {
+  const m = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(label || '');
+  if (!m) return null;
+  return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 }
 
 function saveStorage(data) {
@@ -41,17 +156,29 @@ function showPage(id) {
 }
 
 // ===== QUESTION LIST =====
-const listFilter = { cat: 'all', type: 'all', showAnswers: false };
+const listFilter = { level: 'all', cat: 'all', type: 'all', showAnswers: false };
 
 function hasSwatch(q) {
   return !!q.stimulus || q.choices.some(c => typeof c !== 'string');
 }
 
 function renderList() {
-  // カテゴリのタグ
+  // 級のタグ
+  const levelBox = document.getElementById('list-level-tags');
+  levelBox.innerHTML = '';
+  [['all', 'すべての級'], ['3', '3級'], ['2', '2級']].forEach(([key, label]) => {
+    const btn = document.createElement('button');
+    btn.className = 'tag' + (listFilter.level === key ? ' selected' : '');
+    btn.textContent = label;
+    btn.onclick = () => { listFilter.level = key; listFilter.cat = 'all'; renderList(); };
+    levelBox.appendChild(btn);
+  });
+
+  // カテゴリのタグ（選択中の級にある分だけ）
+  const inLevel = QUESTIONS.filter(q => listFilter.level === 'all' || String(q.level) === listFilter.level);
   const catBox = document.getElementById('list-cat-tags');
   catBox.innerHTML = '';
-  ['all', ...CATEGORIES].forEach(cat => {
+  ['all', ...new Set(inLevel.map(q => q.category))].forEach(cat => {
     const btn = document.createElement('button');
     btn.className = 'tag' + (listFilter.cat === cat ? ' selected' : '');
     btn.textContent = cat === 'all' ? 'すべて' : cat;
@@ -71,6 +198,7 @@ function renderList() {
   });
 
   const items = QUESTIONS.filter(q =>
+    (listFilter.level === 'all' || String(q.level) === listFilter.level) &&
     (listFilter.cat === 'all' || q.category === listFilter.cat) &&
     (listFilter.type === 'all' || (listFilter.type === 'swatch') === hasSwatch(q))
   );
@@ -126,6 +254,7 @@ function listCardHtml(q) {
     <div class="card list-card" id="list-q-${q.id}">
       <div class="list-head">
         <span class="list-id">Q${q.id}</span>
+        <span class="level-chip level-${q.level}">${q.level}級</span>
         <span class="quiz-category">${q.category}</span>
         ${result}
       </div>
@@ -164,9 +293,94 @@ function resetListAnswers() {
   renderList();
 }
 
+// ===== 連続学習（ストリーク） =====
+function addDays(key, n) {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + n);
+  const p = v => String(v).padStart(2, '0');
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
+}
+
+// 日別の集計から、連続日数などを求める
+function computeStreak(daily) {
+  const days = new Set(Object.entries(daily || {}).filter(([, v]) => v.total > 0).map(([k]) => k));
+  const today = todayKey();
+  const studiedToday = days.has(today);
+
+  // 現在の連続：今日まだ学習していなければ、昨日までの連続を数える（今日学習すれば続く）
+  let k = studiedToday ? today : addDays(today, -1);
+  let current = 0;
+  while (days.has(k)) { current++; k = addDays(k, -1); }
+
+  // 最長の連続
+  const sorted = [...days].sort();
+  let longest = 0, run = 0, prev = null;
+  sorted.forEach(key => {
+    run = prev && addDays(prev, 1) === key ? run + 1 : 1;
+    if (run > longest) longest = run;
+    prev = key;
+  });
+
+  return { current, longest, total: days.size, studiedToday, days };
+}
+
+function streakMessage(n, studiedToday) {
+  if (n === 0) return '今日から学習をはじめよう！';
+  if (!studiedToday) return `今日学習すると ${n + 1} 日連続になります！`;
+  if (n >= 100) return '100日超え！もはや色彩のプロです 🏆';
+  if (n >= 30) return '30日以上継続！すばらしい習慣です 👑';
+  if (n >= 14) return '2週間突破！この調子です 🌟';
+  if (n >= 7) return '1週間連続達成！すごい！ 🎉';
+  if (n >= 3) return `${n}日連続！いい流れです 👍`;
+  if (n === 2) return '2日連続！明日も続けよう 💪';
+  return '最初の一歩、いいスタート！';
+}
+
+function renderStreak(data) {
+  const el = document.getElementById('streak-card');
+  if (!el) return;
+  const s = computeStreak(data.daily);
+  const today = todayKey();
+
+  // 今週（月曜はじまり）の月〜日のチェック。今日の位置は枠で強調し、まだ来ていない日は薄くする
+  const weekLabels = ['月', '火', '水', '木', '金', '土', '日'];
+  const todayPos = (new Date().getDay() + 6) % 7;   // 月=0 … 日=6
+  const monday = addDays(today, -todayPos);
+  let week = '';
+  for (let i = 0; i < 7; i++) {
+    const key = addDays(monday, i);
+    const done = s.days.has(key);
+    const cls = 'week-day' + (done ? ' done' : '') + (i === todayPos ? ' today' : '') + (i > todayPos ? ' future' : '');
+    week += `<div class="${cls}"><span class="week-mark">${done ? '✓' : ''}</span><span class="week-label">${weekLabels[i]}</span></div>`;
+  }
+
+  el.innerHTML = `
+    <div class="streak-main">
+      <div class="streak-fire">${s.current > 0 ? '🔥' : '🌱'}</div>
+      <div>
+        <div class="streak-count"><span class="streak-num">${s.current}</span> 日連続</div>
+        <div class="streak-msg">${streakMessage(s.current, s.studiedToday)}</div>
+      </div>
+    </div>
+    <div class="week-row">${week}</div>
+    <div class="streak-sub">
+      <span>最長記録 <strong>${s.longest}</strong> 日</span>
+      <span>学習した日 <strong>${s.total}</strong> 日</span>
+    </div>`;
+}
+
+function renderResultStreak(data, firstToday) {
+  const el = document.getElementById('result-streak');
+  if (!el) return;
+  const s = computeStreak(data.daily);
+  const note = firstToday && s.current > 1 ? '（今日で連続記録を更新！）' : '';
+  el.innerHTML = `🔥 <strong>${s.current}</strong> 日連続で学習中${note}`;
+}
+
 // ===== HOME =====
 function renderHome() {
   const data = loadStorage();
+  renderStreak(data);
   const total = data.history.length;
   const avgScore = total > 0
     ? Math.round(data.history.reduce((s, h) => s + h.pct, 0) / total)
@@ -179,10 +393,23 @@ function renderHome() {
   document.getElementById('stat-total-q').textContent = totalQ;
   document.getElementById('stat-correct').textContent = totalC;
 
-  // カテゴリタグ
+  // 級の選択
+  const levelBox = document.getElementById('level-tabs');
+  levelBox.innerHTML = '';
+  Object.entries(LEVEL_LABELS).forEach(([key, label]) => {
+    const count = key === 'all' ? QUESTIONS.length : QUESTIONS.filter(q => String(q.level) === key).length;
+    const btn = document.createElement('button');
+    btn.className = 'level-btn' + (state.level === key ? ' selected' : '');
+    btn.innerHTML = `<span class="level-name">${label}</span><span class="level-count">${count}問</span>`;
+    btn.onclick = () => setLevel(key);
+    levelBox.appendChild(btn);
+  });
+
+  // カテゴリタグ（選択中の級にある分だけ）
   const container = document.getElementById('cat-tags');
   container.innerHTML = '';
-  CATEGORIES.forEach(cat => {
+  const levelCats = [...new Set(levelPool().map(q => q.category))];
+  levelCats.forEach(cat => {
     const btn = document.createElement('button');
     btn.className = 'tag' + (state.quiz.selectedCategories.includes(cat) ? ' selected' : '');
     btn.textContent = cat;
@@ -192,6 +419,7 @@ function renderHome() {
 
   // 問題数
   document.getElementById('quiz-count').value = state.quiz.count;
+  document.getElementById('quiz-balance').checked = state.balance;
 }
 
 function toggleCategory(cat, btn) {
@@ -207,17 +435,17 @@ function toggleCategory(cat, btn) {
 
 function startQuiz() {
   const count = parseInt(document.getElementById('quiz-count').value) || 10;
-  state.quiz.count = Math.min(Math.max(count, 1), QUESTIONS.length);
+  state.quiz.count = Math.min(Math.max(count, 1), levelPool().length);
 
-  let pool = [...QUESTIONS];
+  let pool = [...levelPool()];
   if (state.quiz.selectedCategories.length > 0) {
     pool = pool.filter(q => state.quiz.selectedCategories.includes(q.category));
   }
-  if (pool.length === 0) pool = [...QUESTIONS];
+  if (pool.length === 0) pool = [...levelPool()];
 
   // シャッフル
-  pool.sort(() => Math.random() - 0.5);
-  state.quiz.questions = pool.slice(0, state.quiz.count);
+  shuffle(pool);
+  state.quiz.questions = pickQuestions(pool, state.quiz.count).map(prepareQuestion);
   state.quiz.current = 0;
   state.quiz.answers = [];
   state.quiz.answered = false;
@@ -233,7 +461,7 @@ function renderQuestion() {
   const idx = state.quiz.current;
 
   document.getElementById('quiz-counter').textContent = `${idx + 1} / ${total}`;
-  document.getElementById('quiz-cat').textContent = q.category;
+  document.getElementById('quiz-cat').textContent = `${q.level}級・${q.category}`;
   document.getElementById('quiz-question').textContent = q.question;
 
   const pct = (idx / total) * 100;
@@ -368,6 +596,13 @@ function showResult() {
   data.history.unshift({ date: new Date().toLocaleDateString('ja-JP'), correct, total, pct });
   if (data.history.length > 30) data.history.pop();
 
+  // 日別の集計に加える
+  const key = todayKey();
+  const firstToday = !(data.daily[key] && data.daily[key].total > 0);
+  if (!data.daily[key]) data.daily[key] = { correct: 0, total: 0 };
+  data.daily[key].correct += correct;
+  data.daily[key].total += total;
+
   // カテゴリ統計を更新
   Object.entries(catMap).forEach(([cat, stats]) => {
     if (!data.catStats[cat]) data.catStats[cat] = { correct: 0, total: 0 };
@@ -375,6 +610,7 @@ function showResult() {
     data.catStats[cat].total += stats.total;
   });
   saveStorage(data);
+  renderResultStreak(data, firstToday);
 }
 
 function retryQuiz() {
@@ -383,13 +619,13 @@ function retryQuiz() {
 }
 
 function startQuizWithSameSettings() {
-  let pool = [...QUESTIONS];
+  let pool = [...levelPool()];
   if (state.quiz.selectedCategories.length > 0) {
     pool = pool.filter(q => state.quiz.selectedCategories.includes(q.category));
   }
-  if (pool.length === 0) pool = [...QUESTIONS];
-  pool.sort(() => Math.random() - 0.5);
-  state.quiz.questions = pool.slice(0, state.quiz.count);
+  if (pool.length === 0) pool = [...levelPool()];
+  shuffle(pool);
+  state.quiz.questions = pickQuestions(pool, state.quiz.count).map(prepareQuestion);
   state.quiz.current = 0;
   state.quiz.answers = [];
   state.quiz.answered = false;
@@ -412,57 +648,166 @@ function drawColorWheel() {
   const ctx = canvas.getContext('2d');
   const size = Math.min(canvas.width, canvas.height);
   const cx = size / 2, cy = size / 2;
-  const r = size / 2 - 10;
+  const r = size / 2 - 62;          // ラベルがはみ出さないよう、外側に余白を取る
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // 色相環
-  for (let angle = 0; angle < 360; angle += 1) {
-    const startAngle = (angle - 1) * Math.PI / 180;
-    const endAngle = (angle + 1) * Math.PI / 180;
+  // マンセルの10色相。上（12時の位置）から時計回りに、36度ずつ並べる
+  // hue は、その色相の「中心の色」を表す HSL の色相角（おおよその目安）
+  const HUES = [
+    { code: 'R',  name: '赤',   hue: 355, base: true },
+    { code: 'YR', name: '橙',   hue: 25 },
+    { code: 'Y',  name: '黄',   hue: 55,  base: true },
+    { code: 'GY', name: '黄緑', hue: 85 },
+    { code: 'G',  name: '緑',   hue: 140, base: true },
+    { code: 'BG', name: '青緑', hue: 175 },
+    { code: 'B',  name: '青',   hue: 210, base: true },
+    { code: 'PB', name: '青紫', hue: 245 },
+    { code: 'P',  name: '紫',   hue: 285, base: true },
+    { code: 'RP', name: '赤紫', hue: 325 }
+  ];
+  const N = HUES.length;
+  const STEP = 360 / N;
+
+  // 画面上の角度 → その位置の色（隣り合う色相の中心どうしをなめらかにつなぐ）
+  function hueAt(deg) {
+    const p = (((deg + 90) / STEP) % N + N) % N;   // 0〜10（各色相の中心が整数）
+    const i = Math.floor(p), f = p - i;
+    const h0 = HUES[i].hue;
+    let h1 = HUES[(i + 1) % N].hue;
+    if (h1 < h0) h1 += 360;
+    return (h0 + (h1 - h0) * f) % 360;
+  }
+
+  // 色相環（0.5度ずつ細かく塗る）
+  for (let deg = 0; deg < 360; deg += 0.5) {
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, r, startAngle, endAngle);
+    ctx.arc(cx, cy, r, (deg - 0.3) * Math.PI / 180, (deg + 0.8) * Math.PI / 180);
     ctx.closePath();
-    ctx.fillStyle = `hsl(${angle}, 100%, 50%)`;
+    ctx.fillStyle = `hsl(${hueAt(deg)}, 78%, 58%)`;
     ctx.fill();
   }
 
-  // 中心白円
+  // 中心の白い円
   ctx.beginPath();
-  ctx.arc(cx, cy, r * 0.38, 0, Math.PI * 2);
-  ctx.fillStyle = 'white';
+  ctx.arc(cx, cy, r * 0.42, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
   ctx.fill();
 
-  // 色相ラベル
-  const hueLabels = [
-    { angle: -90, label: 'Y（黄）' },
-    { angle: -30, label: 'GY（黄緑）' },
-    { angle: 30, label: 'G（緑）' },
-    { angle: 90, label: 'BG（青緑）' },
-    { angle: 150, label: 'B（青）' },
-    { angle: 210, label: 'PB（青紫）' },
-    { angle: -150, label: 'P（紫）' },
-    { angle: -120, label: 'RP（赤紫）' },
-    { angle: -60, label: 'R（赤）' },
-    { angle: -0, label: 'YR（橙）' },
-  ];
-
-  ctx.font = 'bold 11px sans-serif';
+  // 中心の文字
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  hueLabels.forEach(({ angle, label }) => {
-    const rad = (angle - 90) * Math.PI / 180;
-    const lx = cx + (r + 18) * Math.cos(rad);
-    const ly = cy + (r + 18) * Math.sin(rad);
-    ctx.fillStyle = '#2d2d44';
-    ctx.fillText(label, lx, ly);
+  ctx.fillStyle = '#3d3b55';
+  ctx.font = 'bold 14px Meiryo, "Hiragino Kaku Gothic ProN", sans-serif';
+  ctx.fillText('マンセル', cx, cy - 9);
+  ctx.font = '12px Meiryo, "Hiragino Kaku Gothic ProN", sans-serif';
+  ctx.fillText('10色相', cx, cy + 10);
+
+  // 色相のラベル（各色相の中心の位置に、リングのすぐ外側へ）
+  HUES.forEach((h, i) => {
+    const rad = (-90 + STEP * i) * Math.PI / 180;
+    const lx = cx + (r + 30) * Math.cos(rad);
+    const ly = cy + (r + 30) * Math.sin(rad);
+    ctx.fillStyle = '#3d3b55';
+    ctx.font = (h.base ? 'bold 15px' : '600 13px') + ' Meiryo, "Hiragino Kaku Gothic ProN", sans-serif';
+    ctx.fillText(h.code, lx, ly - 7);
+    ctx.fillStyle = '#8e8ca8';
+    ctx.font = '11px Meiryo, "Hiragino Kaku Gothic ProN", sans-serif';
+    ctx.fillText(h.name, lx, ly + 8);
   });
 }
 
 // ===== PROGRESS PAGE =====
+// ===== 日別グラフ（SVG） =====
+const CHART_DAYS = 14; // 直近、記録のある日を何日分表示するか
+
+function dailySeries(data) {
+  return Object.entries(data.daily || {})
+    .filter(([, v]) => v.total > 0)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .slice(-CHART_DAYS)
+    .map(([key, v]) => ({
+      label: key.slice(5).replace('-', '/'),
+      total: v.total,
+      correct: v.correct,
+      pct: Math.round((v.correct / v.total) * 100)
+    }));
+}
+
+function chartFrame(w, h, m, yTicks, yMax, fmt) {
+  let s = '';
+  yTicks.forEach(t => {
+    const y = m.top + (1 - t / yMax) * (h - m.top - m.bottom);
+    s += `<line x1="${m.left}" y1="${y}" x2="${w - m.right}" y2="${y}" stroke="#eceaf6"/>`;
+    s += `<text x="${m.left - 6}" y="${y + 4}" font-size="11" text-anchor="end" fill="#8e8ca8">${fmt(t)}</text>`;
+  });
+  return s;
+}
+
+function xPos(i, n, w, m) {
+  const inner = w - m.left - m.right;
+  return m.left + (inner / n) * (i + 0.5);
+}
+
+function renderCharts(data) {
+  const series = dailySeries(data);
+  const countBox = document.getElementById('chart-count');
+  const pctBox = document.getElementById('chart-pct');
+  if (series.length === 0) {
+    const empty = '<p style="text-align:center;color:#aaa;padding:20px">まだデータがありません</p>';
+    countBox.innerHTML = empty;
+    pctBox.innerHTML = empty;
+    return;
+  }
+
+  const w = 600, h = 220, m = { top: 16, right: 16, bottom: 30, left: 40 };
+  const n = series.length;
+  const innerH = h - m.top - m.bottom;
+
+  // --- 問題数（棒グラフ） ---
+  const maxTotal = Math.max(...series.map(d => d.total));
+  const step = maxTotal <= 10 ? 5 : maxTotal <= 30 ? 10 : maxTotal <= 100 ? 20 : 50;
+  const yMaxC = Math.ceil(maxTotal / step) * step;
+  const ticksC = [];
+  for (let t = 0; t <= yMaxC; t += step) ticksC.push(t);
+
+  let c = `<svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="日別の問題数">`;
+  c += chartFrame(w, h, m, ticksC, yMaxC, t => t);
+  const barW = Math.min(36, ((w - m.left - m.right) / n) * 0.6);
+  series.forEach((d, i) => {
+    const x = xPos(i, n, w, m);
+    const bh = (d.total / yMaxC) * innerH;
+    const y = m.top + innerH - bh;
+    c += `<rect x="${x - barW / 2}" y="${y}" width="${barW}" height="${bh}" rx="3" fill="#8478d2"/>`;
+    c += `<text x="${x}" y="${y - 4}" font-size="11" text-anchor="middle" fill="#3d3b55" font-weight="700">${d.total}</text>`;
+    c += `<text x="${x}" y="${h - 10}" font-size="11" text-anchor="middle" fill="#8e8ca8">${d.label}</text>`;
+  });
+  c += '</svg>';
+  countBox.innerHTML = c;
+
+  // --- 正答率（折れ線グラフ） ---
+  let p = `<svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="日別の正答率">`;
+  p += chartFrame(w, h, m, [0, 25, 50, 75, 100], 100, t => t + '%');
+  const yOf = pct => m.top + (1 - pct / 100) * innerH;
+  // 合格ライン(70%)
+  p += `<line x1="${m.left}" y1="${yOf(70)}" x2="${w - m.right}" y2="${yOf(70)}" stroke="#5fb893" stroke-dasharray="5 4"/>`;
+  p += `<text x="${w - m.right}" y="${yOf(70) - 4}" font-size="10" text-anchor="end" fill="#5fb893">合格目安 70%</text>`;
+  const pts = series.map((d, i) => `${xPos(i, n, w, m)},${yOf(d.pct)}`).join(' ');
+  if (n > 1) p += `<polyline points="${pts}" fill="none" stroke="#f08fa8" stroke-width="2.5" stroke-linejoin="round"/>`;
+  series.forEach((d, i) => {
+    const x = xPos(i, n, w, m);
+    p += `<circle cx="${x}" cy="${yOf(d.pct)}" r="4.5" fill="#f08fa8" stroke="#fff" stroke-width="2"/>`;
+    p += `<text x="${x}" y="${yOf(d.pct) - 10}" font-size="11" text-anchor="middle" fill="#3d3b55" font-weight="700">${d.pct}%</text>`;
+    p += `<text x="${x}" y="${h - 10}" font-size="11" text-anchor="middle" fill="#8e8ca8">${d.label}</text>`;
+  });
+  p += '</svg>';
+  pctBox.innerHTML = p;
+}
+
 function renderProgress() {
   const data = loadStorage();
+  renderCharts(data);
 
   // カテゴリ別正解率
   const catContainer = document.getElementById('cat-progress');

@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>色彩検定3級 学習アプリ</title>
+  <title>色彩検定 2級・3級 学習アプリ</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header>
-  <div>🎨</div>
+  <div class="logo-dots" aria-hidden="true"><i></i><i></i><i></i></div>
   <h1>色彩検定 学習アプリ</h1>
-  <span class="badge">3級対応</span>
+  <span class="badge">2・3級対応</span>
 </header>
 
 <nav>
@@ -34,6 +34,8 @@
 
 <!-- ===== HOME ===== -->
 <div id="page-home" class="page active">
+  <div class="card streak-card" id="streak-card"></div>
+
   <div class="stats-grid">
     <div class="stat-box">
       <div class="value" id="stat-sessions">0</div>
@@ -56,6 +58,9 @@
   <div class="card">
     <h2 style="font-size:1rem;margin-bottom:12px">📋 出題設定</h2>
 
+    <p style="font-size:0.85rem;color:#7b7b9a;margin-bottom:8px">受験する級を選択</p>
+    <div class="level-tabs" id="level-tabs"></div>
+
     <p style="font-size:0.85rem;color:#7b7b9a;margin-bottom:8px">カテゴリを選択（未選択=全問）</p>
     <div class="category-tags" id="cat-tags"></div>
 
@@ -65,6 +70,11 @@
         style="width:70px;padding:6px 10px;border:2px solid #e2e2f0;border-radius:8px;font-size:1rem">
       <span style="font-size:0.85rem;color:#7b7b9a">問（最大30問）</span>
     </div>
+
+    <label class="balance-option">
+      <input type="checkbox" id="quiz-balance" onchange="setBalance(this.checked)">
+      <span>色見本あり・なしを半々で出題する</span>
+    </label>
 
     <button class="btn btn-primary btn-block" onclick="startQuiz()">演習開始 →</button>
   </div>
@@ -112,6 +122,7 @@
     <div class="result-score" id="result-score">-</div>
     <div class="result-label" id="result-detail"></div>
     <div class="result-comment" id="result-comment"></div>
+    <div class="result-streak" id="result-streak"></div>
   </div>
   <div class="card">
     <h3 style="font-size:0.95rem;margin-bottom:4px">カテゴリ別内訳</h3>
@@ -127,9 +138,9 @@
 <div id="page-learn" class="page">
   <div class="card">
     <h2 style="font-size:1rem;margin-bottom:4px">🌈 色相環（マンセル）</h2>
-    <p style="font-size:0.82rem;color:#7b7b9a;margin-bottom:12px">色相環で向かい合う色が「補色」の関係です</p>
+    <p style="font-size:0.82rem;color:#7b7b9a;margin-bottom:12px">色相環で向かい合う色が「補色」の関係です（例：R↔BG、Y↔PB、G↔RP）。太字の5色（R・Y・G・B・P）が基本の5色相で、その間に中間の5色相（YR・GY・BG・PB・RP）が入ります</p>
     <div class="color-wheel-wrap">
-      <canvas id="color-wheel" width="280" height="280"></canvas>
+      <canvas id="color-wheel" width="360" height="360"></canvas>
     </div>
   </div>
 
@@ -209,6 +220,7 @@
   <div class="card">
     <h2 style="font-size:1rem;margin-bottom:4px">📋 問題一覧</h2>
     <p class="list-count" id="list-count"></p>
+    <div class="category-tags" id="list-level-tags"></div>
     <div class="category-tags" id="list-cat-tags"></div>
     <div class="category-tags" id="list-type-tags"></div>
     <div class="list-options">
@@ -224,6 +236,16 @@
   <div class="card">
     <h2 style="font-size:1rem;margin-bottom:12px">📊 カテゴリ別 正解率</h2>
     <div id="cat-progress" class="progress-chart"></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:4px">📈 日別の問題数</h2>
+    <p class="list-count">直近14日分（記録のある日のみ）</p>
+    <div id="chart-count"></div>
+  </div>
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:4px">📈 日別の正答率</h2>
+    <p class="list-count">その日に解いた全問題での正答率</p>
+    <div id="chart-pct"></div>
   </div>
   <div class="card">
     <h2 style="font-size:1rem;margin-bottom:12px">📅 受験履歴</h2>
