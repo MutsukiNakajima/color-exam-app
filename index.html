@@ -24,6 +24,9 @@
   <button id="nav-learn" onclick="showPage('learn')">
     <span class="icon">🎨</span>色の学習
   </button>
+  <button id="nav-list" onclick="showPage('list')">
+    <span class="icon">📋</span>問題一覧
+  </button>
   <button id="nav-progress" onclick="showPage('progress')">
     <span class="icon">📊</span>進捗
   </button>
@@ -199,6 +202,17 @@
       <tr><td>重量感</td><td>軽く感じる</td><td>重く感じる</td></tr>
     </table>
   </div>
+</div>
+
+<!-- ===== QUESTION LIST ===== -->
+<div id="page-list" class="page">
+  <div class="card">
+    <h2 style="font-size:1rem;margin-bottom:4px">📋 問題一覧</h2>
+    <p class="list-count" id="list-count"></p>
+    <div class="category-tags" id="list-cat-tags"></div>
+    <div class="category-tags" id="list-type-tags"></div>
+  </div>
+  <div id="list-container"></div>
 </div>
 
 <!-- ===== PROGRESS ===== -->
