@@ -168,6 +168,37 @@ nav button.active { color: var(--primary); border-bottom-color: var(--primary); 
   margin-bottom: 20px;
 }
 
+/* ===== 色見本 ===== */
+.stimulus {
+  display: none;
+  margin: -8px 0 20px;
+  padding: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.stimulus-caption { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
+.swatch-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 1px solid rgba(0,0,0,0.18);
+  flex-shrink: 0;
+}
+.choice-btn .swatch { width: 44px; height: 44px; }
+.swatch-nest { display: flex; align-items: center; justify-content: center; }
+.swatch-nest > span { width: 50%; height: 50%; display: block; }
+.swatch-mystery {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 2px dashed var(--text-muted);
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
 .choices { display: flex; flex-direction: column; gap: 10px; }
 .choice-btn {
   padding: 14px 18px;

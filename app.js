@@ -114,13 +114,20 @@ function renderQuestion() {
   const pct = (idx / total) * 100;
   document.getElementById('progress-fill').style.width = pct + '%';
 
+  renderStimulus(q.stimulus);
+
   const labels = ['A', 'B', 'C', 'D'];
   const container = document.getElementById('choices-container');
   container.innerHTML = '';
-  q.choices.forEach((text, i) => {
+  q.choices.forEach((choice, i) => {
     const btn = document.createElement('button');
     btn.className = 'choice-btn';
-    btn.innerHTML = `<span class="choice-label">${labels[i]}</span><span>${text}</span>`;
+    // 選択肢は文字列、または { colors: [...], text?: '...' } の色見本
+    const body = typeof choice === 'string'
+      ? `<span>${choice}</span>`
+      : `<span class="swatch-row">${swatchesHtml(choice.colors)}</span>` +
+        (choice.text ? `<span>${choice.text}</span>` : '');
+    btn.innerHTML = `<span class="choice-label">${labels[i]}</span>${body}`;
     btn.onclick = () => selectAnswer(i);
     container.appendChild(btn);
   });
@@ -129,6 +136,31 @@ function renderQuestion() {
   document.getElementById('explanation').textContent = '';
   document.getElementById('btn-next').style.display = 'none';
   state.quiz.answered = false;
+}
+
+// 色見本のHTMLを作る（colors は CSS で使える色指定の配列）
+// 要素は色の文字列、または { bg, inner }（背景色の中に別の色の四角を置く：対比の問題用）
+function swatchesHtml(colors) {
+  return colors
+    .map(c => typeof c === 'string'
+      ? `<span class="swatch" style="background:${c}"></span>`
+      : `<span class="swatch swatch-nest" style="background:${c.bg}"><span style="background:${c.inner}"></span></span>`)
+    .join('');
+}
+
+// 問題文の下に色見本を表示する
+// stimulus: { caption?: string, colors: string[], mystery?: boolean }
+function renderStimulus(stimulus) {
+  const el = document.getElementById('quiz-stimulus');
+  if (!stimulus) {
+    el.innerHTML = '';
+    el.style.display = 'none';
+    return;
+  }
+  const caption = stimulus.caption ? `<div class="stimulus-caption">${stimulus.caption}</div>` : '';
+  const mystery = stimulus.mystery ? '<span class="swatch swatch-mystery">？</span>' : '';
+  el.innerHTML = `${caption}<div class="swatch-row">${swatchesHtml(stimulus.colors)}${mystery}</div>`;
+  el.style.display = 'block';
 }
 
 function selectAnswer(idx) {
