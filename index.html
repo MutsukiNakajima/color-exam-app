@@ -12,6 +12,11 @@
   <div class="logo-dots" aria-hidden="true"><i></i><i></i><i></i></div>
   <h1>色彩検定 学習アプリ</h1>
   <span class="badge">2・3級対応</span>
+  <div id="user-badge" class="user-badge" style="display:none">
+    <span>👤</span>
+    <span id="user-id-display"></span>
+    <button class="btn-logout" onclick="doLogout()">ログアウト</button>
+  </div>
 </header>
 
 <nav>
@@ -256,6 +261,38 @@
   </div>
 </div>
 
+<!-- ===== LOGIN MODAL ===== -->
+<div id="login-modal" class="login-overlay" style="display:none">
+  <div class="login-card">
+    <div class="logo-dots" aria-hidden="true" style="justify-content:center;margin-bottom:16px"><i></i><i></i><i></i></div>
+    <h2 style="font-size:1.3rem;text-align:center;margin-bottom:8px">色彩検定 学習アプリ</h2>
+    <p style="font-size:0.85rem;color:#7b7b9a;text-align:center;margin-bottom:24px;line-height:1.6">
+      ユーザーIDを入力すると、どのブラウザ・端末からでも<br>学習記録を共有できます
+    </p>
+    <input id="login-input" class="login-input" type="text"
+      placeholder="ユーザーID（例: mutsuki）"
+      onkeydown="if(event.key==='Enter')doLogin()">
+    <div id="login-error" class="login-error"></div>
+    <button class="btn btn-primary btn-block" onclick="doLogin()">ログイン</button>
+    <p style="font-size:0.75rem;color:#bbb;text-align:center;margin-top:16px;line-height:1.6">
+      ※ パスワードは不要です。同じIDを入力すれば記録が同期されます。<br>
+      ※ 他人に推測されにくいIDを使ってください。
+    </p>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+  firebase.initializeApp({
+    apiKey: "AIzaSyCJYoGqnynwmXVH727aaW63SEtyboG3s5A",
+    authDomain: "exam-color-app.firebaseapp.com",
+    projectId: "exam-color-app",
+    storageBucket: "exam-color-app.firebasestorage.app",
+    messagingSenderId: "14219256534",
+    appId: "1:14219256534:web:85fcb712c1ac8b24ae1f77"
+  });
+</script>
 <script src="questions.js"></script>
 <script src="app.js"></script>
 <script>

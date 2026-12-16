@@ -939,3 +939,75 @@ nav button.active {
 
 /* 今週のカレンダー：まだ来ていない日 */
 .week-day.future { opacity: 0.45; }
+
+/* ===== LOGIN MODAL ===== */
+.login-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(45, 45, 68, 0.65);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+.login-card {
+  background: white;
+  border-radius: 20px;
+  padding: 36px 28px;
+  max-width: 400px;
+  width: 100%;
+  box-shadow: 0 8px 40px rgba(108,99,255,0.3);
+}
+.login-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  font-size: 1rem;
+  margin-bottom: 8px;
+  outline: none;
+  transition: border-color 0.2s;
+  font-family: inherit;
+}
+.login-input:focus { border-color: var(--primary); }
+.login-error {
+  color: var(--error);
+  font-size: 0.82rem;
+  min-height: 1.4em;
+  margin-bottom: 8px;
+}
+
+/* ===== USER BADGE (header) ===== */
+.user-badge {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255,255,255,0.2);
+  padding: 4px 4px 4px 10px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  max-width: 200px;
+  overflow: hidden;
+}
+#user-id-display {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.btn-logout {
+  background: rgba(255,255,255,0.3);
+  border: none;
+  color: white;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 14px;
+  font-size: 0.78rem;
+  font-family: inherit;
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+.btn-logout:hover { background: rgba(255,255,255,0.5); }

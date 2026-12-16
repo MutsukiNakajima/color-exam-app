@@ -46,6 +46,7 @@ function loadBalance() { return localStorage.getItem(BALANCE_KEY) !== '0'; }
 function setBalance(on) {
   state.balance = on;
   localStorage.setItem(BALANCE_KEY, on ? '1' : '0');
+  syncPrefsToFirestore();
 }
 
 // pool から n 問を選ぶ。balance がオンなら、色見本あり・なしをほぼ半々にする
@@ -80,6 +81,7 @@ function setLevel(lv) {
   state.level = lv;
   localStorage.setItem(LEVEL_KEY, lv);
   state.quiz.selectedCategories = [];  // 級が変わるとカテゴリの顔ぶれも変わるため
+  syncPrefsToFirestore();
   renderHome();
 }
 
@@ -137,6 +139,103 @@ function dateKeyFromLabel(label) {
 
 function saveStorage(data) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  saveToFirestore(data);
+}
+
+// ===== USER / FIREBASE =====
+const USER_ID_KEY = 'colorExamUserId';
+let currentUserId = null;
+
+function getDb() {
+  return typeof firebase !== 'undefined' ? firebase.firestore() : null;
+}
+
+async function loadFromFirestore(userId) {
+  const db = getDb();
+  if (!db) return;
+  try {
+    const snap = await db.collection('users').doc(userId).get();
+    if (snap.exists) {
+      const d = snap.data();
+      if (d.examData) localStorage.setItem(STORAGE_KEY, JSON.stringify(d.examData));
+      if (d.level && d.level in LEVEL_LABELS) localStorage.setItem(LEVEL_KEY, d.level);
+      if (d.balance !== undefined) localStorage.setItem(BALANCE_KEY, d.balance);
+    }
+  } catch (e) {
+    console.warn('Firestore load failed:', e);
+  }
+}
+
+function saveToFirestore(data) {
+  const db = getDb();
+  if (!db || !currentUserId) return;
+  db.collection('users').doc(currentUserId).set({
+    examData: data,
+    level: state.level,
+    balance: state.balance ? '1' : '0'
+  }).catch(e => console.warn('Firestore save failed:', e));
+}
+
+function syncPrefsToFirestore() {
+  const db = getDb();
+  if (!db || !currentUserId) return;
+  db.collection('users').doc(currentUserId).set(
+    { level: state.level, balance: state.balance ? '1' : '0' },
+    { merge: true }
+  ).catch(e => console.warn('Firestore sync failed:', e));
+}
+
+function updateUserBadge(userId) {
+  const el = document.getElementById('user-id-display');
+  const badge = document.getElementById('user-badge');
+  if (el) el.textContent = userId;
+  if (badge) badge.style.display = 'flex';
+}
+
+async function doLogin() {
+  const input = document.getElementById('login-input');
+  const errorEl = document.getElementById('login-error');
+  const btn = document.querySelector('#login-modal .btn');
+  const userId = input.value.trim();
+
+  if (!userId) {
+    errorEl.textContent = 'ユーザーIDを入力してください';
+    input.focus();
+    return;
+  }
+  if (userId.length > 50) {
+    errorEl.textContent = 'IDは50文字以内で入力してください';
+    return;
+  }
+
+  errorEl.textContent = '';
+  btn.disabled = true;
+  btn.textContent = '読み込み中...';
+
+  localStorage.setItem(USER_ID_KEY, userId);
+  currentUserId = userId;
+  await loadFromFirestore(userId);
+  state.level = loadLevel();
+  state.balance = loadBalance();
+
+  document.getElementById('login-modal').style.display = 'none';
+  updateUserBadge(userId);
+  renderHome();
+  showPage('home');
+
+  btn.disabled = false;
+  btn.textContent = 'ログイン';
+}
+
+function doLogout() {
+  if (!confirm('ログアウトしますか？\n（記録はクラウドに保存されています）')) return;
+  localStorage.removeItem(USER_ID_KEY);
+  currentUserId = null;
+  const badge = document.getElementById('user-badge');
+  if (badge) badge.style.display = 'none';
+  const inp = document.getElementById('login-input');
+  if (inp) inp.value = '';
+  document.getElementById('login-modal').style.display = 'flex';
 }
 
 // ===== NAVIGATION =====
@@ -848,13 +947,30 @@ function renderProgress() {
 function resetProgress() {
   if (confirm('学習履歴をすべてリセットしますか？')) {
     localStorage.removeItem(STORAGE_KEY);
+    const db = getDb();
+    if (db && currentUserId) {
+      db.collection('users').doc(currentUserId).set(
+        { examData: { history: [], catStats: {}, daily: {} } },
+        { merge: true }
+      ).catch(e => console.warn('Firestore reset failed:', e));
+    }
     renderProgress();
     renderHome();
   }
 }
 
 // ===== INIT =====
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  const savedUserId = localStorage.getItem(USER_ID_KEY);
+  if (savedUserId) {
+    currentUserId = savedUserId;
+    await loadFromFirestore(savedUserId);
+    state.level = loadLevel();
+    state.balance = loadBalance();
+    updateUserBadge(savedUserId);
+  } else {
+    document.getElementById('login-modal').style.display = 'flex';
+  }
   renderHome();
   showPage('home');
 });
