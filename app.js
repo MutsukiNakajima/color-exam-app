@@ -147,7 +147,11 @@ const USER_ID_KEY = 'colorExamUserId';
 let currentUserId = null;
 
 function getDb() {
-  return typeof firebase !== 'undefined' ? firebase.firestore() : null;
+  try {
+    return typeof firebase !== 'undefined' ? firebase.firestore() : null;
+  } catch (e) {
+    return null;
+  }
 }
 
 async function loadFromFirestore(userId) {
